@@ -169,7 +169,7 @@ func TestParserParseGeneralApiInfoV3(t *testing.T) {
 	}
 	if v, ok := security["OAuth2AccessCode"]; ok && v != nil && v.Spec != nil && v.Spec.Spec != nil {
 		assert.Equal(t, "oauth2", v.Spec.Spec.Type)
-		assert.Equal(t, "header", v.Spec.Spec.In)
+		assert.Empty(t, v.Spec.Spec.In, "OpenAPI 3 oauth2 schemes have no in")
 		assert.Equal(t, "https://example.com/oauth/token", v.Spec.Spec.Flows.Spec.AuthorizationCode.Spec.TokenURL)
 	}
 	if v, ok := security["BearerAuth1"]; ok && v != nil && v.Spec != nil && v.Spec.Spec != nil {
@@ -592,6 +592,62 @@ func TestParserParseGeneralAPIInfoGlobalSecurityV3(t *testing.T) {
 	assert.Len(t, parser4.openAPI.Security, 2)
 	assert.Contains(t, parser4.openAPI.Security[0], "ApiKeyAuth")
 	assert.Contains(t, parser4.openAPI.Security[1], "BasicAuth")
+}
+
+func TestParseSecurityDefinitionsV3(t *testing.T) {
+	t.Parallel()
+
+	schemes := func(t *testing.T, comments []string) string {
+		t.Helper()
+		parser := New(GenerateOpenAPI3Doc(true))
+		require.NoError(t, parser.parseGeneralAPIInfoV3(comments))
+		b, err := json.Marshal(parser.openAPI.Components.Spec.SecuritySchemes)
+		require.NoError(t, err)
+		return string(b)
+	}
+
+	t.Run("accessCode keeps its scopes and has no in", func(t *testing.T) {
+		t.Parallel()
+		got := schemes(t, []string{
+			"@securitydefinitions.oauth2.accessCode OAuth2AccessCode",
+			"@tokenUrl https://example.com/oauth/token",
+			"@authorizationUrl https://example.com/oauth/authorize",
+			"@scope.openid OpenID Connect sign-in",
+			"@scope.admin Administration",
+		})
+		assert.JSONEq(t, `{"OAuth2AccessCode": {"type": "oauth2", "flows": {"authorizationCode": {
+			"authorizationUrl": "https://example.com/oauth/authorize",
+			"tokenUrl": "https://example.com/oauth/token",
+			"scopes": {"openid": " OpenID Connect sign-in", "admin": " Administration"}}}}}`, got)
+	})
+
+	t.Run("openIdConnect", func(t *testing.T) {
+		t.Parallel()
+		got := schemes(t, []string{
+			"@securitydefinitions.openidconnect OIDC",
+			"@openIdConnectUrl https://issuer.example.com/.well-known/openid-configuration",
+			"@description OpenID Connect sign-in",
+		})
+		assert.JSONEq(t, `{"OIDC": {"type": "openIdConnect", "description": "OpenID Connect sign-in",
+			"openIdConnectUrl": "https://issuer.example.com/.well-known/openid-configuration"}}`, got)
+	})
+
+	t.Run("openIdConnect without a url is an error", func(t *testing.T) {
+		t.Parallel()
+		parser := New(GenerateOpenAPI3Doc(true))
+		assert.Error(t, parser.parseGeneralAPIInfoV3([]string{"@securitydefinitions.openidconnect OIDC"}))
+	})
+
+	t.Run("openIdConnect ignores flow extensions", func(t *testing.T) {
+		t.Parallel()
+		got := schemes(t, []string{
+			"@securitydefinitions.openidconnect OIDC",
+			"@openIdConnectUrl https://issuer.example.com/.well-known/openid-configuration",
+			"@x-example value",
+		})
+		assert.JSONEq(t, `{"OIDC": {"type": "openIdConnect",
+			"openIdConnectUrl": "https://issuer.example.com/.well-known/openid-configuration"}}`, got)
+	})
 }
 
 func TestParseTypeAlias(t *testing.T) {

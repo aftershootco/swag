@@ -127,7 +127,7 @@ func (p *Parser) parseGeneralAPIInfoV3(comments []string) error {
 			}
 
 			tag.Spec.ExternalDocs.Spec.Description = value
-		case secBasicAttr, secAPIKeyAttr, secApplicationAttr, secImplicitAttr, secPasswordAttr, secAccessCodeAttr, secBearerAuthAttr:
+		case secBasicAttr, secAPIKeyAttr, secApplicationAttr, secImplicitAttr, secPasswordAttr, secAccessCodeAttr, secBearerAuthAttr, secOpenIDConnectAttr:
 			key, scheme, err := parseSecAttributesV3(attribute, comments, &line)
 			if err != nil {
 				return err
@@ -333,6 +333,7 @@ func parseSecAttributesV3(context string, lines []string, index *int) (string, *
 		descriptionAttr  = "@description"
 		tokenURL         = "@tokenurl"
 		authorizationURL = "@authorizationurl"
+		openIDConnectURL = "@openidconnecturl"
 	)
 
 	var search []string
@@ -353,7 +354,9 @@ func parseSecAttributesV3(context string, lines []string, index *int) (string, *
 	case secImplicitAttr:
 		search = []string{authorizationURL, in}
 	case secAccessCodeAttr:
-		search = []string{tokenURL, authorizationURL, in}
+		search = []string{tokenURL, authorizationURL}
+	case secOpenIDConnectAttr:
+		search = []string{openIDConnectURL}
 	case secBearerAuthAttr:
 		// Support Bearer scheme with parameters
 		scheme := spec.SecurityScheme{
@@ -491,21 +494,30 @@ func parseSecAttributesV3(context string, lines []string, index *int) (string, *
 
 	case secAccessCodeAttr:
 		scheme.Type = "oauth2"
-		scheme.In = attrMap[in]
 		scheme.Flows = spec.NewOAuthFlows()
 		scheme.Flows.Spec.AuthorizationCode = spec.NewOAuthFlow()
 		scheme.Flows.Spec.AuthorizationCode.Spec.AuthorizationURL = attrMap[authorizationURL]
 		scheme.Flows.Spec.AuthorizationCode.Spec.TokenURL = attrMap[tokenURL]
+
+		scheme.Flows.Spec.AuthorizationCode.Spec.Scopes = make(map[string]string)
+		for k, v := range scopes {
+			scheme.Flows.Spec.AuthorizationCode.Spec.Scopes[k] = v
+		}
+	case secOpenIDConnectAttr:
+		scheme.Type = "openIdConnect"
+		scheme.OpenIDConnectURL = attrMap[openIDConnectURL]
 	}
 
 	scheme.Description = description
 
-	if scheme.Flows != nil && scheme.Flows.Extensions == nil && len(extensions) > 0 {
-		scheme.Flows.Extensions = make(map[string]interface{})
-	}
-
-	for k, v := range extensions {
-		scheme.Flows.Extensions[k] = v
+	// Flow extensions belong to oauth2 schemes only; an openIdConnect scheme has no flows.
+	if scheme.Flows != nil {
+		if scheme.Flows.Extensions == nil && len(extensions) > 0 {
+			scheme.Flows.Extensions = make(map[string]interface{})
+		}
+		for k, v := range extensions {
+			scheme.Flows.Extensions[k] = v
+		}
 	}
 
 	return key, scheme, nil
