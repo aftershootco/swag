@@ -532,6 +532,7 @@ Besides that, `swag` also accepts aliases for some MIME Types as follows:
 | securitydefinitions.oauth2.password     | [OAuth2 password](https://swagger.io/docs/specification/authentication/oauth2/) auth.                     | tokenUrl, scope, description                   | // @securitydefinitions.oauth2.password OAuth2Password       |
 | securitydefinitions.oauth2.accessCode   | [OAuth2 access code](https://swagger.io/docs/specification/authentication/oauth2/) auth.                  | tokenUrl, authorizationUrl, scope, description | // @securitydefinitions.oauth2.accessCode OAuth2AccessCode   |
 | securitydefinitions.bearerauth          | [Bearer Authentication](https://swagger.io/docs/specification/authentication/bearer-authentication/) auth. supported in Swagger v3.x|                                                | // @securitydefinitions.bearerauth BearerAuth                |
+| securitydefinitions.openidconnect       | [OpenID Connect](https://swagger.io/docs/specification/authentication/openid-connect-discovery/) auth. supported in Swagger v3.x | openIdConnectUrl, description | // @securitydefinitions.openidconnect OpenIDConnect          |
 
 
 | parameters annotation           | example                                                                 |
@@ -540,6 +541,7 @@ Besides that, `swag` also accepts aliases for some MIME Types as follows:
 | name                            | // @name Authorization                                                  |
 | tokenUrl                        | // @tokenUrl https://example.com/oauth/token                            |
 | authorizationurl                | // @authorizationurl https://example.com/oauth/authorize                |
+| openIdConnectUrl                | // @openIdConnectUrl https://example.com/.well-known/openid-configuration |
 | scope.hoge                      | // @scope.write Grants write access                                     |
 | description                     | // @description OAuth protects our entity endpoints                     |
 
