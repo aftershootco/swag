@@ -612,13 +612,13 @@ func TestParseSecurityDefinitionsV3(t *testing.T) {
 			"@securitydefinitions.oauth2.accessCode OAuth2AccessCode",
 			"@tokenUrl https://example.com/oauth/token",
 			"@authorizationUrl https://example.com/oauth/authorize",
-			"@scope.openid OpenID Connect sign-in",
-			"@scope.admin Administration",
+			"@scope.openid\t\t\tOpenID Connect sign-in",
+			"@scope.admin Grants read and write access",
 		})
 		assert.JSONEq(t, `{"OAuth2AccessCode": {"type": "oauth2", "flows": {"authorizationCode": {
 			"authorizationUrl": "https://example.com/oauth/authorize",
 			"tokenUrl": "https://example.com/oauth/token",
-			"scopes": {"openid": " OpenID Connect sign-in", "admin": " Administration"}}}}}`, got)
+			"scopes": {"openid": "OpenID Connect sign-in", "admin": "Grants read and write access"}}}}}`, got)
 	})
 
 	t.Run("openIdConnect", func(t *testing.T) {
