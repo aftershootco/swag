@@ -2,7 +2,11 @@ package swag
 
 import (
 	"errors"
+	"go/ast"
 	"math"
+	pathpkg "path"
+	"strconv"
+	"strings"
 
 	"github.com/sv-tools/openapi/spec"
 )
@@ -57,6 +61,118 @@ func golangPrimitiveSchemaV3(typeName string) *spec.RefOrSpec[spec.Schema] {
 	case "float64":
 		schema.Format = "double"
 	}
+
+	return result
+}
+
+// knownType is the JSON form of a library type that implements json.Marshaler, so documenting its
+// Go fields would describe the wrong shape.
+type knownType struct {
+	goType    string // a Go basic type with the same JSON form, schema from golangPrimitiveSchemaV3
+	format    string // otherwise a string with this format, or a number when "double"
+	nullable  bool   // marshals to null when its Valid field is false
+	omitEmpty bool   // json omitempty can omit it: it is not a struct or array type
+}
+
+const (
+	pgtypePath         = "github.com/jackc/pgx/v5/pgtype."
+	mongoPrimitivePath = "go.mongodb.org/mongo-driver/bson/primitive."
+	mongoV2BSONPath    = "go.mongodb.org/mongo-driver/v2/bson."
+)
+
+// knownTypes maps "<import path>.<type>" to the type's JSON form, as its MarshalJSON writes it.
+var knownTypes = map[string]knownType{
+	"time.Time": {format: "date-time"},
+
+	// pgx v5: each type writes its value, or null when Valid is false. Timestamps and dates can
+	// also be "infinity" or "-infinity", and Numeric "NaN", when the database holds those values.
+	pgtypePath + "Text":        {goType: "string", nullable: true},
+	pgtypePath + "Bool":        {goType: "bool", nullable: true},
+	pgtypePath + "Int2":        {goType: "int16", nullable: true},
+	pgtypePath + "Int4":        {goType: "int32", nullable: true},
+	pgtypePath + "Int8":        {goType: "int64", nullable: true},
+	pgtypePath + "Float4":      {goType: "float32", nullable: true},
+	pgtypePath + "Float8":      {goType: "float64", nullable: true},
+	pgtypePath + "Numeric":     {format: "double", nullable: true},
+	pgtypePath + "UUID":        {format: "uuid", nullable: true},
+	pgtypePath + "Date":        {format: "date", nullable: true},
+	pgtypePath + "Timestamptz": {format: "date-time", nullable: true},
+	pgtypePath + "Timestamp":   {format: "date-time-local", nullable: true},
+
+	// MongoDB: an ObjectID is its 24-character hex string and a DateTime (an int64) an RFC 3339
+	// string.
+	mongoPrimitivePath + "ObjectID": {},
+	mongoPrimitivePath + "DateTime": {format: "date-time", omitEmpty: true},
+	mongoV2BSONPath + "ObjectID":    {},
+	mongoV2BSONPath + "DateTime":    {format: "date-time", omitEmpty: true},
+}
+
+// knownTypeOf returns the knownTypes entry of typeName as written in file (e.g. "pgtype.Text"),
+// resolving the package name through file's imports.
+func knownTypeOf(typeName string, file *ast.File) (knownType, bool) {
+	pkg, name, ok := strings.Cut(typeName, ".")
+	if !ok {
+		return knownType{}, false
+	}
+
+	known, ok := knownTypes[importPathOf(pkg, file)+"."+name]
+
+	return known, ok
+}
+
+// typeExprName returns a named type as written in source ("T" or "pkg.T"), or "" for other types.
+func typeExprName(expr ast.Expr) string {
+	switch t := expr.(type) {
+	case *ast.Ident:
+		return t.Name
+	case *ast.SelectorExpr:
+		if pkg, ok := t.X.(*ast.Ident); ok {
+			return pkg.Name + "." + t.Sel.Name
+		}
+	}
+
+	return ""
+}
+
+// importPathOf returns the import path that pkg names in file, or pkg itself when file is nil or
+// does not import it.
+func importPathOf(pkg string, file *ast.File) string {
+	if file == nil {
+		return pkg
+	}
+
+	for _, imp := range file.Imports {
+		path, err := strconv.Unquote(imp.Path.Value)
+		if err != nil {
+			continue
+		}
+
+		name := pathpkg.Base(path)
+		if imp.Name != nil {
+			name = imp.Name.Name
+		} else if len(name) > 1 && name[0] == 'v' && strings.Trim(name[1:], "0123456789") == "" {
+			name = pathpkg.Base(pathpkg.Dir(path)) // ".../v2" is the package one level up
+		}
+
+		if name == pkg {
+			return path
+		}
+	}
+
+	return pkg
+}
+
+// schema builds the known type's schema.
+func (k knownType) schema() *spec.RefOrSpec[spec.Schema] {
+	if k.goType != "" {
+		return golangPrimitiveSchemaV3(k.goType)
+	}
+
+	result := PrimitiveSchemaV3(STRING)
+	if k.format == "double" {
+		result = PrimitiveSchemaV3(NUMBER)
+	}
+	result.Spec.Format = k.format
 
 	return result
 }
