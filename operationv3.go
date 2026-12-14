@@ -642,7 +642,6 @@ func (o *OperationV3) fillRequestBody(
 	}
 
 	if schema.Ref != nil {
-		schema.Ref.Summary = name
 		schema.Ref.Description = description
 	}
 	if schema.Spec != nil {

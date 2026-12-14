@@ -1195,7 +1195,11 @@ func TestParseParamCommentByBodyTypeV3(t *testing.T) {
 	assert.NotNil(t, requestBodySpec)
 	assert.Equal(t, "Some ID", requestBodySpec.Description)
 	assert.Equal(t, true, requestBodySpec.Required)
-	assert.Equal(t, "#/components/schemas/model.OrderRow", requestBodySpec.Content["application/json"].Spec.Schema.Ref.Ref)
+	ref := requestBodySpec.Content["application/json"].Spec.Schema.Ref
+	assert.Equal(t, "#/components/schemas/model.OrderRow", ref.Ref)
+	// The parameter's name is not a summary of the schema; only the description is kept.
+	assert.Empty(t, ref.Summary)
+	assert.Equal(t, "Some ID", ref.Description)
 }
 
 func TestParseParamCommentByBodyTypeV3WithAcceptDefaultSchema(t *testing.T) {
