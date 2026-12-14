@@ -786,6 +786,22 @@ func TestParseGoTypesV3(t *testing.T) {
 		parser := newTagBaseFieldParserV3(New(GenerateOpenAPI3Doc(true)), &ast.File{}, field)
 		assert.ErrorContains(t, parser.ComplementSchema(PrimitiveSchemaV3(STRING)), `invalid nullable tag "yes"`)
 	})
+
+	t.Run("constants are evaluated exactly", func(t *testing.T) {
+		t.Parallel()
+		enum := func(name string) string {
+			t.Helper()
+			require.Contains(t, p.openAPI.Components.Spec.Schemas, name)
+			b, err := json.Marshal(p.openAPI.Components.Spec.Schemas[name].Spec.Enum)
+			require.NoError(t, err)
+			return string(b)
+		}
+
+		assert.JSONEq(t, `[2, 4, 511]`, enum("main.Perm"))
+		assert.JSONEq(t, `[1, 9223372036854775808]`, enum("main.Flag"))
+		assert.JSONEq(t, `[3, 1048576]`, enum("main.Level"))
+		assert.JSONEq(t, `[0.5, 1]`, enum("main.Ratio"))
+	})
 }
 
 func TestParseInterface(t *testing.T) {
