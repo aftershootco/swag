@@ -822,6 +822,33 @@ func TestProcessRouterOperationV3AcceptOnlyRequestBody(t *testing.T) {
 	}
 }
 
+func TestProcessRouterOperationV3Extensions(t *testing.T) {
+	t.Parallel()
+
+	p := New(GenerateOpenAPI3Doc(true))
+	o := NewOperationV3(p)
+	for _, comment := range []string{
+		`@Summary List items`,
+		`@x-mcp {"annotations":{"readOnlyHint":true}}`,
+		`@Success 200 {string} string "ok"`,
+		`@Router /items [get]`,
+	} {
+		require.NoError(t, o.ParseComment("// "+comment, nil))
+	}
+
+	require.NoError(t, processRouterOperationV3(p, o))
+
+	result, err := json.Marshal(p.openAPI.Paths.Spec.Paths["/items"].Spec.Spec.Get)
+	require.NoError(t, err)
+
+	assert.JSONEq(t, `{
+		"summary": "List items",
+		"x-mcp": {"annotations": {"readOnlyHint": true}},
+		"responses": {"200": {"description": "ok",
+			"content": {"application/json": {"schema": {"type": "string"}}}}}
+	}`, string(result))
+}
+
 func TestProcessRouterOperationV3NoResponsesWarning(t *testing.T) {
 	t.Parallel()
 

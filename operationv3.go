@@ -44,6 +44,9 @@ type OperationV3 struct {
 	parser              *Parser
 	codeExampleFilesDir string
 	spec.Operation
+	// Extensions are the operation's @x-* annotations. spec.Operation has no field for them;
+	// they belong on the Extendable wrapper the path item holds.
+	Extensions        map[string]any
 	RouterProperties  []RouteProperties
 	responseMimeTypes []string
 	discriminatorInfo *parsedDiscriminator
@@ -164,7 +167,7 @@ func (o *OperationV3) ParseMetadata(attribute, lowerAttribute, lineRemainder str
 			return fmt.Errorf("annotation %s need a valid json value. error: %s", attribute, err.Error())
 		}
 
-		o.Responses.Extensions[attribute[1:]] = valueJSON
+		o.setExtension(attribute[1:], valueJSON)
 		return nil
 	}
 
@@ -1422,13 +1425,21 @@ func (o *OperationV3) ParseCodeSample(attribute, _, lineRemainder string) error 
 			}
 		}
 
-		o.Responses.Extensions[attribute[1:]] = valueJSON
+		o.setExtension(attribute[1:], valueJSON)
 
 		return nil
 	}
 
 	// Fallback into existing logic
 	return o.ParseMetadata(attribute, strings.ToLower(attribute), lineRemainder)
+}
+
+func (o *OperationV3) setExtension(name string, value any) {
+	if o.Extensions == nil {
+		o.Extensions = make(map[string]any)
+	}
+
+	o.Extensions[name] = value
 }
 
 // ParseDiscriminatorComment parses the @Discriminator annotation.
