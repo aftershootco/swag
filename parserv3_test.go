@@ -821,3 +821,44 @@ func TestProcessRouterOperationV3AcceptOnlyRequestBody(t *testing.T) {
 		})
 	}
 }
+
+func TestProcessRouterOperationV3NoResponsesWarning(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name     string
+		comments []string
+		want     []string
+	}{
+		{
+			name:     "doc comment without @Router is not an operation",
+			comments: []string{"// NewThing builds a thing."},
+			want:     nil,
+		},
+		{
+			name:     "route without responses is reported",
+			comments: []string{"// @Summary Thing", "// @Router /thing [get]"},
+			want:     []string{"warning: GET /thing has no documented responses (missing @Success/@Failure/@Response)"},
+		},
+		{
+			name:     "route with a response is quiet",
+			comments: []string{"// @Success 200", "// @Router /thing [get]"},
+			want:     nil,
+		},
+	}
+
+	for _, tt := range tests {
+		tt := tt
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			logger := &testLogger{}
+			p := New(GenerateOpenAPI3Doc(true), SetDebugger(logger))
+			operation := NewOperationV3(p)
+			for _, comment := range tt.comments {
+				require.NoError(t, operation.ParseComment(comment, nil))
+			}
+			require.NoError(t, processRouterOperationV3(p, operation))
+			assert.Equal(t, tt.want, logger.Messages)
+		})
+	}
+}

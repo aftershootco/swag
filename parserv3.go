@@ -581,9 +581,11 @@ func (p *Parser) ParseRouterAPIInfoV3(fileInfo *AstFileInfo) error {
 }
 
 func processRouterOperationV3(p *Parser, o *OperationV3) error {
-	if o.Responses != nil && o.Responses.Spec != nil &&
+	// Only operations with @Router reach the spec; plain doc comments have no responses either.
+	if len(o.RouterProperties) > 0 && o.Responses != nil && o.Responses.Spec != nil &&
 		len(o.Responses.Spec.Response) == 0 && o.Responses.Spec.Default == nil {
-		p.debug.Printf("warning: operation has no documented responses (missing @Success/@Failure/@Response)")
+		route := o.RouterProperties[0]
+		p.debug.Printf("warning: %s %s has no documented responses (missing @Success/@Failure/@Response)", route.HTTPMethod, route.Path)
 	}
 
 	dropAcceptOnlyRequestBody(o)
