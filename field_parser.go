@@ -20,6 +20,7 @@ const (
 	optionalLabel    = "optional"
 	swaggerTypeTag   = "swaggertype"
 	swaggerIgnoreTag = "swaggerignore"
+	nullableTag      = "nullable"
 )
 
 type tagBaseFieldParser struct {

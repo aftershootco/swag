@@ -965,12 +965,6 @@ func TestInferNullabilityV3(t *testing.T) {
 		assert.Equal(t, &spec.SingleOrArray[string]{STRING}, schema.Spec.Type)
 	})
 
-	t.Run("negated x-nullable opts out", func(t *testing.T) {
-		t.Parallel()
-		schema := run(true, slice, ARRAY, `json:"test" extensions:"!x-nullable"`)
-		assert.Equal(t, &spec.SingleOrArray[string]{ARRAY}, schema.Spec.Type)
-	})
-
 	t.Run("fixed-size array is not nil-able", func(t *testing.T) {
 		t.Parallel()
 		schema := run(true, fixedArr, ARRAY, `json:"test"`)

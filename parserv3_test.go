@@ -748,6 +748,29 @@ func TestParseGoTypesV3(t *testing.T) {
 		"counts":  {"type": ["array", "null"], "uniqueItems": false,
 			"items": {"type": "integer", "format": "int32", "minimum": -32768, "maximum": 32767}}
 	}}`, schema("main.Numbers"))
+
+	assert.JSONEq(t, `{"type": "object",
+		"required": ["list", "notNullList", "notNullPtr", "nullableName", "nullablePtr", "nullableRef", "plain"],
+		"properties": {
+		"plain":        {"type": "string"},
+		"list":         {"type": ["array", "null"], "uniqueItems": false, "items": {"type": "string"}},
+		"notNullList":  {"type": "array", "minItems": 1, "uniqueItems": false, "items": {"type": "string"}},
+		"nullableName": {"type": ["string", "null"]},
+		"nullablePtr":  {"anyOf": [{"$ref": "#/components/schemas/main.Ref"}, {"type": "null"}]},
+		"notNullPtr":   {"$ref": "#/components/schemas/main.Ref"},
+		"nullableRef":  {"anyOf": [{"$ref": "#/components/schemas/main.Ref"}, {"type": "null"}]}
+	}}`, schema("main.Optional"))
+
+	t.Run("invalid nullable tag is an error", func(t *testing.T) {
+		t.Parallel()
+		field := &ast.Field{
+			Names: []*ast.Ident{ast.NewIdent("Name")},
+			Type:  ast.NewIdent("string"),
+			Tag:   &ast.BasicLit{Value: "`json:\"name\" nullable:\"yes\"`"},
+		}
+		parser := newTagBaseFieldParserV3(New(GenerateOpenAPI3Doc(true)), &ast.File{}, field)
+		assert.ErrorContains(t, parser.ComplementSchema(PrimitiveSchemaV3(STRING)), `invalid nullable tag "yes"`)
+	})
 }
 
 func TestParseInterface(t *testing.T) {

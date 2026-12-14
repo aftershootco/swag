@@ -122,13 +122,18 @@ func (ps *tagBaseFieldParserV3) ComplementSchema(schema *spec.RefOrSpec[spec.Sch
 		return fmt.Errorf("invalid type for field: %s", ps.field.Names[0])
 	}
 
+	nullable, err := ps.isNullable()
+	if err != nil {
+		return err
+	}
+
 	if schema.Ref != nil { //IsRefSchema(schema)
 		var newSchema = spec.Schema{}
 		err := ps.complementSchema(&newSchema, types, ps.p.getSchemaByRef(schema.Ref))
 		if err != nil {
 			return err
 		}
-		if ps.typeImpliesNull() {
+		if nullable {
 			// A $ref cannot carry a type union ($ref siblings combine
 			// conjunctively), so express nullability as anyOf: [$ref, null].
 			nullSchema := spec.NewSchemaSpec()
@@ -154,27 +159,38 @@ func (ps *tagBaseFieldParserV3) ComplementSchema(schema *spec.RefOrSpec[spec.Sch
 		return err
 	}
 
-	ps.appendInferredNull(schema.Spec)
+	if nullable {
+		appendNullType(schema.Spec)
+	}
 
 	return nil
+}
+
+// isNullable reports whether the field's schema admits null. An explicit nullable:"true" or
+// nullable:"false" tag decides (the tag huma and swaggest use for the same purpose); otherwise
+// nullability is inferred from the Go type when Parser.InferNullability is set.
+func (ps *tagBaseFieldParserV3) isNullable() (bool, error) {
+	if value := ps.tag.Get(nullableTag); value != "" {
+		nullable, err := strconv.ParseBool(value)
+		if err != nil {
+			return false, fmt.Errorf("invalid nullable tag %q on field %s: want true or false", value, ps.field.Names[0])
+		}
+
+		return nullable, nil
+	}
+
+	return ps.typeImpliesNull(), nil
 }
 
 // typeImpliesNull reports whether the Go field type guarantees that a nil
 // value marshals to JSON null: pointers, slices and maps without the json
 // omitempty option (with omitempty the field is omitted instead of null).
-// An explicit extensions:"!x-nullable" opts out, for fields provably
-// initialized on every serialization path. Only active when
-// Parser.InferNullability is set. Fields rendered as a $ref are wrapped in
-// anyOf: [$ref, {type: null}] instead of a type union.
+// Only active when Parser.InferNullability is set; a nullable tag overrides it.
+// Fields rendered as a $ref are wrapped in anyOf: [$ref, {type: null}] instead
+// of a type union.
 func (ps *tagBaseFieldParserV3) typeImpliesNull() bool {
 	if !ps.p.InferNullability {
 		return false
-	}
-
-	for _, ext := range strings.Split(ps.tag.Get(extensionsTag), ",") {
-		if strings.TrimSpace(ext) == "!x-nullable" {
-			return false
-		}
 	}
 
 	if opts := strings.Split(ps.tag.Get(jsonTag), ","); len(opts) > 1 {
@@ -197,10 +213,9 @@ func (ps *tagBaseFieldParserV3) typeImpliesNull() bool {
 	return false
 }
 
-// appendInferredNull adds "null" to the schema's type union when nullability
-// is inferred from the Go field type.
-func (ps *tagBaseFieldParserV3) appendInferredNull(schema *spec.Schema) {
-	if !ps.typeImpliesNull() || schema.Type == nil || len(*schema.Type) == 0 {
+// appendNullType adds "null" to the schema's type union.
+func appendNullType(schema *spec.Schema) {
+	if schema.Type == nil || len(*schema.Type) == 0 {
 		return
 	}
 

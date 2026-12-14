@@ -27,6 +27,26 @@ type Numbers struct {
 	Counts  []int16 `json:"counts"`
 }
 
+// Ref is a struct rendered as a $ref.
+type Ref struct {
+	ID int `json:"id"`
+}
+
+// Optional covers required and nullable fields under --requiredByDefault and --inferNullability.
+type Optional struct {
+	Plain        string   `json:"plain"`
+	List         []string `json:"list"`
+	NotNullList  []string `json:"notNullList" binding:"required,min=1" nullable:"false"`
+	NullableName string   `json:"nullableName" nullable:"true"`
+	NullablePtr  *Ref     `json:"nullablePtr"`
+	NotNullPtr   *Ref     `json:"notNullPtr" nullable:"false"`
+	NullableRef  Ref      `json:"nullableRef" nullable:"true"`
+}
+
 // @Router /numbers [get]
 // @Success 200 {object} Numbers
 func GetNumbers(http.ResponseWriter, *http.Request) {}
+
+// @Router /optional [get]
+// @Success 200 {object} Optional
+func GetOptional(http.ResponseWriter, *http.Request) {}
