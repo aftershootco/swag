@@ -425,7 +425,7 @@ func parseSecAttributesV3(context string, lines []string, index *int) (string, *
 		}
 
 		if isExists {
-			scopes[securityAttr[len(scopeAttrPrefix):]] = v[len(securityAttr):]
+			scopes[securityAttr[len(scopeAttrPrefix):]] = value
 		}
 
 		if strings.HasPrefix(securityAttr, "@x-") {
