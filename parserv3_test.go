@@ -750,6 +750,17 @@ func TestParseGoTypesV3(t *testing.T) {
 			"items": {"type": "integer", "format": "int32", "minimum": -32768, "maximum": 32767}}
 	}}`, schema("main.Numbers"))
 
+	// main.Time keeps upstream's name-based mapping of any type called Time to a plain string;
+	// only the standard library's time.Time, here imported as stdtime, gets date-time.
+	assert.JSONEq(t, `{"type": "object",
+		"required": ["at", "local", "maybe", "override"],
+		"properties": {
+		"at":       {"type": "string", "format": "date-time"},
+		"maybe":    {"type": ["string", "null"], "format": "date-time"},
+		"local":    {"type": "string"},
+		"override": {"type": "string", "format": "date"}
+	}}`, schema("main.Times"))
+
 	assert.JSONEq(t, `{"type": "object",
 		"required": ["forcedReq", "list", "notNullList", "notNullPtr", "nullableName", "nullablePtr", "nullableRef", "plain"],
 		"properties": {
@@ -763,7 +774,8 @@ func TestParseGoTypesV3(t *testing.T) {
 		"nullablePtr":  {"anyOf": [{"$ref": "#/components/schemas/main.Ref"}, {"type": "null"}]},
 		"notNullPtr":   {"$ref": "#/components/schemas/main.Ref"},
 		"omitZeroPtr":  {"$ref": "#/components/schemas/main.Ref"},
-		"nullableRef":  {"anyOf": [{"$ref": "#/components/schemas/main.Ref"}, {"type": "null"}]}
+		"nullableRef":  {"anyOf": [{"$ref": "#/components/schemas/main.Ref"}, {"type": "null"}]},
+		"times":        {"type": "array", "uniqueItems": false, "items": {"$ref": "#/components/schemas/main.Times"}}
 	}}`, schema("main.Optional"))
 
 	t.Run("without omitEmptyOptional, omitempty and omitzero fields stay required", func(t *testing.T) {
@@ -772,7 +784,7 @@ func TestParseGoTypesV3(t *testing.T) {
 		p.RequiredByDefault = true
 		require.NoError(t, p.ParseAPI("testdata/v3/go_types", mainAPIFile, defaultParseDepth))
 		assert.Equal(t, []string{"forcedReq", "list", "notNullList", "notNullPtr", "nullableName", "nullablePtr",
-			"nullableRef", "omitEmpty", "omitZero", "omitZeroPtr", "plain"},
+			"nullableRef", "omitEmpty", "omitZero", "omitZeroPtr", "plain", "times"},
 			p.openAPI.Components.Spec.Schemas["main.Optional"].Spec.Required)
 	})
 
@@ -801,6 +813,27 @@ func TestParseGoTypesV3(t *testing.T) {
 		assert.JSONEq(t, `[1, 9223372036854775808]`, enum("main.Flag"))
 		assert.JSONEq(t, `[3, 1048576]`, enum("main.Level"))
 		assert.JSONEq(t, `[0.5, 1]`, enum("main.Ratio"))
+	})
+
+	t.Run("library types use their JSON form; omitempty does not omit structs", func(t *testing.T) {
+		t.Parallel()
+		assert.JSONEq(t, `{"type": "object",
+			"required": ["amount", "count", "day", "id", "objectId", "omitText", "seen", "store", "text", "v2Id", "when"],
+			"properties": {
+			"text":     {"type": ["string", "null"]},
+			"count":    {"type": ["integer", "null"], "format": "int64"},
+			"seen":     {"type": ["string", "null"], "format": "date-time"},
+			"day":      {"type": ["string", "null"], "format": "date"},
+			"id":       {"type": ["string", "null"], "format": "uuid"},
+			"amount":   {"type": ["number", "null"], "format": "double"},
+			"omitText": {"type": ["string", "null"]},
+			"zeroText": {"type": "string"},
+			"objectId": {"type": "string"},
+			"at":       {"type": "string", "format": "date-time"},
+			"v2Id":     {"type": "string"},
+			"when":     {"type": "string", "format": "date-time"},
+			"store":    {"anyOf": [{"$ref": "#/components/schemas/main.Wrapped"}, {"type": "null"}]}
+		}}`, schema("main.DB"))
 	})
 }
 

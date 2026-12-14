@@ -2,6 +2,11 @@ package main
 
 import (
 	"net/http"
+	stdtime "time"
+
+	"github.com/jackc/pgx/v5/pgtype"
+	mongo "go.mongodb.org/mongo-driver/bson/primitive"
+	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 // @title Go types
@@ -27,9 +32,22 @@ type Numbers struct {
 	Counts  []int16 `json:"counts"`
 }
 
+// Time is not the standard library's time.Time.
+type Time struct {
+	Hour int `json:"hour"`
+}
+
 // Ref is a struct rendered as a $ref.
 type Ref struct {
 	ID int `json:"id"`
+}
+
+// Times covers time.Time, imported here under an alias, and a local type named Time.
+type Times struct {
+	At       stdtime.Time  `json:"at"`
+	Maybe    *stdtime.Time `json:"maybe"`
+	Local    Time          `json:"local"`
+	Override stdtime.Time  `json:"override" format:"date"`
 }
 
 // Optional covers required and nullable fields under --requiredByDefault and --inferNullability.
@@ -45,11 +63,16 @@ type Optional struct {
 	NotNullPtr   *Ref     `json:"notNullPtr" nullable:"false"`
 	OmitZeroPtr  *Ref     `json:"omitZeroPtr,omitzero"`
 	NullableRef  Ref      `json:"nullableRef" nullable:"true"`
+	Times        []*Times `json:"times,omitempty"`
 }
 
 // @Router /numbers [get]
 // @Success 200 {object} Numbers
 func GetNumbers(http.ResponseWriter, *http.Request) {}
+
+// @Router /times [get]
+// @Success 200 {object} Times
+func GetTimes(http.ResponseWriter, *http.Request) {}
 
 // @Router /optional [get]
 // @Success 200 {object} Optional
@@ -102,3 +125,30 @@ type Consts struct {
 // @Router /consts [get]
 // @Success 200 {object} Consts
 func GetConsts(http.ResponseWriter, *http.Request) {}
+
+// Store is a named map; Wrapped is a named type over it. Both marshal nil to null.
+type Store map[string]int
+
+type Wrapped Store
+
+// DB covers library types documented by their JSON form, and omitempty on struct types,
+// which encoding/json never omits.
+type DB struct {
+	Text     pgtype.Text        `json:"text"`
+	Count    pgtype.Int8        `json:"count"`
+	Seen     pgtype.Timestamptz `json:"seen"`
+	Day      pgtype.Date        `json:"day"`
+	ID       pgtype.UUID        `json:"id"`
+	Amount   pgtype.Numeric     `json:"amount"`
+	OmitText pgtype.Text        `json:"omitText,omitempty"`
+	ZeroText pgtype.Text        `json:"zeroText,omitzero"`
+	ObjectID mongo.ObjectID     `json:"objectId,omitempty"`
+	At       mongo.DateTime     `json:"at,omitempty"`
+	V2ID     bson.ObjectID      `json:"v2Id"`
+	When     stdtime.Time       `json:"when,omitempty"`
+	Store    Wrapped            `json:"store"`
+}
+
+// @Router /db [get]
+// @Success 200 {object} DB
+func GetDB(http.ResponseWriter, *http.Request) {}

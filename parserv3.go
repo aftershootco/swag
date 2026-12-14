@@ -712,6 +712,10 @@ func (p *Parser) getTypeSchemaV3(typeName string, file *ast.File, ref bool) (*sp
 		return golangPrimitiveSchemaV3(typeName), nil
 	}
 
+	if known, ok := knownTypeOf(typeName, file); ok {
+		return known.schema(), nil
+	}
+
 	schemaType, err := convertFromSpecificToPrimitive(typeName)
 	if err == nil {
 		return PrimitiveSchemaV3(schemaType), nil

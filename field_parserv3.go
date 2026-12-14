@@ -183,8 +183,8 @@ func (ps *tagBaseFieldParserV3) isNullable() (bool, error) {
 }
 
 // typeImpliesNull reports whether the Go field type guarantees that a nil
-// value marshals to JSON null: pointers, slices and maps without the json
-// omitempty or omitzero option (with either, the field is omitted instead of null).
+// value marshals to JSON null: pointers, slices and maps, and library types
+// that write null when invalid (pgtype), unless json can omit the field instead.
 // Only active when Parser.InferNullability is set; a nullable tag overrides it.
 // Fields rendered as a $ref are wrapped in anyOf: [$ref, {type: null}] instead
 // of a type union.
@@ -197,7 +197,11 @@ func (ps *tagBaseFieldParserV3) typeImpliesNull() bool {
 		return false
 	}
 
-	switch t := ps.field.Type.(type) {
+	if known, ok := knownTypeOf(typeExprName(ps.field.Type), ps.file); ok {
+		return known.nullable
+	}
+
+	switch t := ps.underlyingType().(type) {
 	case *ast.StarExpr:
 		return true
 	case *ast.ArrayType:
@@ -210,16 +214,61 @@ func (ps *tagBaseFieldParserV3) typeImpliesNull() bool {
 }
 
 // jsonOmitsEmpty reports whether encoding/json can leave the field out: its json tag has the
-// omitempty or omitzero option.
+// omitzero option, or omitempty on a type omitempty applies to.
 func (ps *tagBaseFieldParserV3) jsonOmitsEmpty() bool {
 	opts := strings.Split(ps.tag.Get(jsonTag), ",")
 	for _, opt := range opts[1:] {
-		if opt == omitEmptyLabel || opt == omitZeroLabel {
+		switch opt {
+		case omitZeroLabel:
 			return true
+		case omitEmptyLabel:
+			if ps.omitEmptyApplies() {
+				return true
+			}
 		}
 	}
 
 	return false
+}
+
+// omitEmptyApplies reports whether json omitempty can omit the field: encoding/json never omits
+// a struct value or a fixed-size array (time.Time, pgtype.Text, an ObjectID), only false, 0, "",
+// nil and empty slices and maps.
+func (ps *tagBaseFieldParserV3) omitEmptyApplies() bool {
+	if known, ok := knownTypeOf(typeExprName(ps.field.Type), ps.file); ok {
+		return known.omitEmpty
+	}
+
+	switch t := ps.underlyingType().(type) {
+	case *ast.StructType:
+		return false
+	case *ast.ArrayType:
+		return t.Len == nil
+	}
+
+	return true
+}
+
+// underlyingType returns the field's type expression or, for a named type declared in a parsed
+// package, the type it is ultimately declared as, following aliases and named types
+// (bson.M = primitive.M = map[string]interface{}).
+func (ps *tagBaseFieldParserV3) underlyingType() ast.Expr {
+	expr, file := ps.field.Type, ps.file
+	for depth := 0; depth < 10; depth++ {
+		name := typeExprName(expr)
+		if name == "" || IsGolangPrimitiveType(name) || ps.p.packages == nil {
+			return expr
+		}
+
+		def := ps.p.packages.FindTypeSpec(name, file)
+		if def == nil || def.TypeSpec == nil {
+			return expr
+		}
+
+		expr, file = def.TypeSpec.Type, def.File
+	}
+
+	return expr
 }
 
 // appendNullType adds "null" to the schema's type union.
