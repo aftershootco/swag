@@ -31,6 +31,7 @@ const (
 	generatedTimeFlag        = "generatedTime"
 	requiredByDefaultFlag    = "requiredByDefault"
 	inferNullabilityFlag     = "inferNullability"
+	omitEmptyOptionalFlag    = "omitEmptyOptional"
 	parseDepthFlag           = "parseDepth"
 	instanceNameFlag         = "instanceName"
 	overridesFileFlag        = "overridesFile"
@@ -133,6 +134,10 @@ var initFlags = []cli.Flag{
 	&cli.BoolFlag{
 		Name:  inferNullabilityFlag,
 		Usage: "Infer OpenAPI 3.1 null type unions from Go field types: pointer, slice and map fields without json omitempty marshal nil to JSON null",
+	},
+	&cli.BoolFlag{
+		Name:  omitEmptyOptionalFlag,
+		Usage: "With --requiredByDefault, leave fields whose json tag has omitempty or omitzero out of the OpenAPI 3.1 required list, since encoding/json can omit them",
 	},
 	&cli.StringFlag{
 		Name:  instanceNameFlag,
@@ -266,6 +271,7 @@ func initAction(ctx *cli.Context) error {
 		GeneratedTime:       ctx.Bool(generatedTimeFlag),
 		RequiredByDefault:   ctx.Bool(requiredByDefaultFlag),
 		InferNullability:    ctx.Bool(inferNullabilityFlag),
+		OmitEmptyOptional:   ctx.Bool(omitEmptyOptionalFlag),
 		CodeExampleFilesDir: ctx.String(codeExampleFilesFlag),
 		ParseDepth:          ctx.Int(parseDepthFlag),
 		InstanceName:        ctx.String(instanceNameFlag),

@@ -184,7 +184,7 @@ func (ps *tagBaseFieldParserV3) isNullable() (bool, error) {
 
 // typeImpliesNull reports whether the Go field type guarantees that a nil
 // value marshals to JSON null: pointers, slices and maps without the json
-// omitempty option (with omitempty the field is omitted instead of null).
+// omitempty or omitzero option (with either, the field is omitted instead of null).
 // Only active when Parser.InferNullability is set; a nullable tag overrides it.
 // Fields rendered as a $ref are wrapped in anyOf: [$ref, {type: null}] instead
 // of a type union.
@@ -193,12 +193,8 @@ func (ps *tagBaseFieldParserV3) typeImpliesNull() bool {
 		return false
 	}
 
-	if opts := strings.Split(ps.tag.Get(jsonTag), ","); len(opts) > 1 {
-		for _, opt := range opts[1:] {
-			if opt == "omitempty" {
-				return false
-			}
-		}
+	if ps.jsonOmitsEmpty() {
+		return false
 	}
 
 	switch t := ps.field.Type.(type) {
@@ -208,6 +204,19 @@ func (ps *tagBaseFieldParserV3) typeImpliesNull() bool {
 		return t.Len == nil // slices are nil-able, fixed-size arrays are not
 	case *ast.MapType:
 		return true
+	}
+
+	return false
+}
+
+// jsonOmitsEmpty reports whether encoding/json can leave the field out: its json tag has the
+// omitempty or omitzero option.
+func (ps *tagBaseFieldParserV3) jsonOmitsEmpty() bool {
+	opts := strings.Split(ps.tag.Get(jsonTag), ",")
+	for _, opt := range opts[1:] {
+		if opt == omitEmptyLabel || opt == omitZeroLabel {
+			return true
+		}
 	}
 
 	return false
@@ -712,6 +721,11 @@ func (ps *tagBaseFieldParserV3) IsRequired() (bool, error) {
 				return false, nil
 			}
 		}
+	}
+
+	// encoding/json can leave out an omitempty or omitzero field, so it is not always present.
+	if ps.p.OmitEmptyOptional && ps.jsonOmitsEmpty() {
+		return false, nil
 	}
 
 	return ps.p.RequiredByDefault, nil

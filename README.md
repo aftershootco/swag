@@ -129,6 +129,8 @@ OPTIONS:
    --generatedTime                        Generate timestamp at the top of docs.go, disabled by default (default: false)
    --parseDepth value                     Dependency parse depth (default: 100)
    --requiredByDefault                    Set validation required for all fields by default (default: false)
+   --inferNullability                     Infer OpenAPI 3.1 null type unions from Go field types: pointer, slice and map fields without json omitempty marshal nil to JSON null (default: false)
+   --omitEmptyOptional                    With --requiredByDefault, leave fields whose json tag has omitempty or omitzero out of the OpenAPI 3.1 required list, since encoding/json can omit them (default: false)
    --instanceName value                   This parameter can be used to name different swagger document instances. It is optional.
    --overridesFile value                  File to read global type overrides from. (default: ".swaggo")
    --parseGoList                          Parse dependency via 'go list' (default: true)

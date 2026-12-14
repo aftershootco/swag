@@ -716,6 +716,7 @@ func TestParseGoTypesV3(t *testing.T) {
 	p := New(GenerateOpenAPI3Doc(true))
 	p.RequiredByDefault = true
 	p.InferNullability = true
+	p.OmitEmptyOptional = true
 	require.NoError(t, p.ParseAPI("testdata/v3/go_types", mainAPIFile, defaultParseDepth))
 
 	schema := func(name string) string {
@@ -750,16 +751,30 @@ func TestParseGoTypesV3(t *testing.T) {
 	}}`, schema("main.Numbers"))
 
 	assert.JSONEq(t, `{"type": "object",
-		"required": ["list", "notNullList", "notNullPtr", "nullableName", "nullablePtr", "nullableRef", "plain"],
+		"required": ["forcedReq", "list", "notNullList", "notNullPtr", "nullableName", "nullablePtr", "nullableRef", "plain"],
 		"properties": {
 		"plain":        {"type": "string"},
+		"omitEmpty":    {"type": "string"},
+		"omitZero":     {"type": "string"},
+		"forcedReq":    {"type": "string"},
 		"list":         {"type": ["array", "null"], "uniqueItems": false, "items": {"type": "string"}},
 		"notNullList":  {"type": "array", "minItems": 1, "uniqueItems": false, "items": {"type": "string"}},
 		"nullableName": {"type": ["string", "null"]},
 		"nullablePtr":  {"anyOf": [{"$ref": "#/components/schemas/main.Ref"}, {"type": "null"}]},
 		"notNullPtr":   {"$ref": "#/components/schemas/main.Ref"},
+		"omitZeroPtr":  {"$ref": "#/components/schemas/main.Ref"},
 		"nullableRef":  {"anyOf": [{"$ref": "#/components/schemas/main.Ref"}, {"type": "null"}]}
 	}}`, schema("main.Optional"))
+
+	t.Run("without omitEmptyOptional, omitempty and omitzero fields stay required", func(t *testing.T) {
+		t.Parallel()
+		p := New(GenerateOpenAPI3Doc(true))
+		p.RequiredByDefault = true
+		require.NoError(t, p.ParseAPI("testdata/v3/go_types", mainAPIFile, defaultParseDepth))
+		assert.Equal(t, []string{"forcedReq", "list", "notNullList", "notNullPtr", "nullableName", "nullablePtr",
+			"nullableRef", "omitEmpty", "omitZero", "omitZeroPtr", "plain"},
+			p.openAPI.Components.Spec.Schemas["main.Optional"].Spec.Required)
+	})
 
 	t.Run("invalid nullable tag is an error", func(t *testing.T) {
 		t.Parallel()

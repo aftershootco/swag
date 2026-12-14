@@ -160,6 +160,10 @@ type Parser struct {
 	// json omitempty)
 	InferNullability bool
 
+	// OmitEmptyOptional leaves fields whose json tag has omitempty or omitzero
+	// out of the required list when RequiredByDefault is set (OpenAPI 3.1 only)
+	OmitEmptyOptional bool
+
 	// structStack stores full names of the structures that were already parsed or are being parsed now
 	structStack []*TypeSpecDef
 
