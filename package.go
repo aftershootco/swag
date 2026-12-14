@@ -2,10 +2,8 @@ package swag
 
 import (
 	"go/ast"
+	"go/constant"
 	"go/token"
-	"reflect"
-	"strconv"
-	"strings"
 )
 
 // PackageDefinitions files and definition in a package.
@@ -94,51 +92,10 @@ func (pkg *PackageDefinitions) evaluateConstValue(file *ast.File, iota int, expr
 		return globalEvaluator.EvaluateConstValueByName(file, pkgIdent.Name, valueExpr.Sel.Name, recursiveStack)
 	case *ast.BasicLit:
 		switch valueExpr.Kind {
-		case token.INT:
-			// handle underscored number, such as 1_000_000
-			if strings.ContainsRune(valueExpr.Value, '_') {
-				valueExpr.Value = strings.Replace(valueExpr.Value, "_", "", -1)
-			}
-			// hexadecimal
-			if len(valueExpr.Value) > 2 && valueExpr.Value[0] == '0' && valueExpr.Value[1] == 'x' {
-				if x, err := strconv.ParseInt(valueExpr.Value[2:], 16, 64); err == nil {
-					return int(x), nil
-				} else if x, err := strconv.ParseUint(valueExpr.Value[2:], 16, 64); err == nil {
-					return x, nil
-				} else {
-					panic(err)
-				}
-			}
-			if len(valueExpr.Value) >= 2 && valueExpr.Value[0] == '0' {
-				var start, base = 2, 8
-				switch valueExpr.Value[1] {
-				case 'x', 'X':
-					//hex
-					base = 16
-				case 'b', 'B':
-					//binary
-					base = 2
-				default:
-					//octet
-					start = 1
-				}
-				if x, err := strconv.ParseInt(valueExpr.Value[start:], base, 64); err == nil {
-					return int(x), nil
-				} else if x, err := strconv.ParseUint(valueExpr.Value[start:], base, 64); err == nil {
-					return x, nil
-				} else {
-					panic(err)
-				}
-			}
-
-			//a basic literal integer is int type in default, or must have an explicit converting type in front
-			if x, err := strconv.ParseInt(valueExpr.Value, 10, 64); err == nil {
-				return int(x), nil
-			} else if x, err := strconv.ParseUint(valueExpr.Value, 10, 64); err == nil {
-				return x, nil
-			} else {
-				panic(err)
-			}
+		case token.INT, token.FLOAT:
+			// go/constant parses every Go literal form (0x, 0o, legacy 017, 0b, 1_000) exactly,
+			// including values beyond 64 bits.
+			return fromConstant(constant.MakeFromLiteral(valueExpr.Value, valueExpr.Kind, 0), nil), nil
 		case token.STRING:
 			if valueExpr.Value[0] == '`' {
 				return valueExpr.Value[1 : len(valueExpr.Value)-1], nil
@@ -178,7 +135,11 @@ func (pkg *PackageDefinitions) evaluateConstValue(file *ast.File, iota int, expr
 				value = EvaluateDataConversion(value, name)
 				return value, nil
 			} else if name == "len" {
-				return reflect.ValueOf(value).Len(), nil
+				// len of a constant string; anything else (an array, a call) stays unevaluated.
+				if s, ok := value.(string); ok {
+					return len(s), nil
+				}
+				return nil, nil
 			}
 			typeDef := globalEvaluator.FindTypeSpec(name, file)
 			if typeDef == nil {

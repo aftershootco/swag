@@ -54,3 +54,51 @@ func GetNumbers(http.ResponseWriter, *http.Request) {}
 // @Router /optional [get]
 // @Success 200 {object} Optional
 func GetOptional(http.ResponseWriter, *http.Request) {}
+
+// Perm has octal constants.
+type Perm uint32
+
+const (
+	PermWrite Perm = 0o2
+	PermRead  Perm = 0o4
+	PermAll   Perm = 0777
+)
+
+// Flag has a constant above math.MaxInt64.
+type Flag uint64
+
+const (
+	FlagLow  Flag = 1 << 0
+	FlagHigh Flag = 1 << 63
+)
+
+// wide is an untyped constant wider than 64 bits; arithmetic on it stays exact.
+const wide = 0x1_0000_0000_0000_0000_0000
+
+// Level has a constant derived from wide, and a fractional-looking division.
+type Level int
+
+const (
+	LevelLow  Level = 7 / 2
+	LevelHigh Level = wide >> 60
+)
+
+// Ratio is a float enum.
+type Ratio float64
+
+const (
+	RatioHalf Ratio = 0.5
+	RatioFull Ratio = 1
+)
+
+// Consts uses each const-backed type.
+type Consts struct {
+	Perm  Perm  `json:"perm"`
+	Flag  Flag  `json:"flag"`
+	Level Level `json:"level"`
+	Ratio Ratio `json:"ratio"`
+}
+
+// @Router /consts [get]
+// @Success 200 {object} Consts
+func GetConsts(http.ResponseWriter, *http.Request) {}
