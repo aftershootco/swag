@@ -666,6 +666,27 @@ func TestParseSecurityDefinitionsV3(t *testing.T) {
 		assert.JSONEq(t, `{"OIDC": {"type": "openIdConnect",
 			"openIdConnectUrl": "https://issuer.example.com/.well-known/openid-configuration"}}`, got)
 	})
+
+	t.Run("several definitions in one block keep their own names", func(t *testing.T) {
+		t.Parallel()
+		got := schemes(t, []string{
+			"@securitydefinitions.apikey Internal",
+			"@in header",
+			"@name x-internal-key",
+			"@securitydefinitions.oauth2.accessCode OAuth2",
+			"@tokenUrl https://example.com/oauth/token",
+			"@authorizationUrl https://example.com/oauth/authorize",
+			"@securitydefinitions.basic Basic",
+		})
+		// Names are right; an oauth2 flow without @scope lines has no "scopes" because
+		// sv-tools/openapi omits an empty map.
+		assert.JSONEq(t, `{
+			"Internal": {"type": "apiKey", "in": "header", "name": "x-internal-key"},
+			"OAuth2": {"type": "oauth2", "flows": {"authorizationCode": {
+				"authorizationUrl": "https://example.com/oauth/authorize",
+				"tokenUrl": "https://example.com/oauth/token"}}},
+			"Basic": {"type": "http", "scheme": "basic"}}`, got)
+	})
 }
 
 func TestParseTypeAlias(t *testing.T) {
