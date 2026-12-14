@@ -339,7 +339,7 @@ func parseSecAttributesV3(context string, lines []string, index *int) (string, *
 	var search []string
 
 	attribute := strings.ToLower(FieldsByAnySpace(lines[*index], 2)[0])
-	key := getSecurityDefinitionKey(lines)
+	key := getSecurityDefinitionKey(lines[*index:])
 	switch attribute {
 	case secBasicAttr:
 		scheme := spec.SecurityScheme{
@@ -452,7 +452,6 @@ func parseSecAttributesV3(context string, lines []string, index *int) (string, *
 	}
 
 	scheme := &spec.SecurityScheme{}
-	key = getSecurityDefinitionKey(lines)
 
 	switch attribute {
 	case secAPIKeyAttr:
