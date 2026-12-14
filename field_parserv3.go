@@ -373,7 +373,7 @@ func (ps *tagBaseFieldParserV3) complementSchema(schema *spec.Schema, types []st
 
 	schema.Example = field.exampleValue
 
-	if field.schemaType != ARRAY {
+	if field.schemaType != ARRAY && field.formatType != "" {
 		schema.Format = field.formatType
 	}
 
@@ -453,11 +453,19 @@ func (ps *tagBaseFieldParserV3) complementSchema(schema *spec.Schema, types []st
 			elemRefSchema = nil
 		}
 
-		elemSchema.Format = field.formatType
+		if field.formatType != "" {
+			elemSchema.Format = field.formatType
+		}
 	}
 
-	elemSchema.Maximum = field.maximum
-	elemSchema.Minimum = field.minimum
+	// Keep the bounds the element type already carries (e.g. a Go int8's range) unless a tag
+	// sets them.
+	if field.maximum != nil {
+		elemSchema.Maximum = field.maximum
+	}
+	if field.minimum != nil {
+		elemSchema.Minimum = field.minimum
+	}
 	elemSchema.MultipleOf = field.multipleOf
 	elemSchema.MaxLength = field.maxLength
 	elemSchema.MinLength = field.minLength

@@ -2,6 +2,7 @@ package swag
 
 import (
 	"errors"
+	"math"
 
 	"github.com/sv-tools/openapi/spec"
 )
@@ -10,6 +11,52 @@ import (
 func PrimitiveSchemaV3(refType string) *spec.RefOrSpec[spec.Schema] {
 	result := spec.NewSchemaSpec()
 	result.Spec.Type = &spec.SingleOrArray[string]{refType}
+
+	return result
+}
+
+// golangPrimitiveSchemaV3 builds the schema of a Go basic type, the way huma does.
+//
+// Integers use only OpenAPI's built-in int32 and int64 formats, which client generators map to
+// native signed types. int8, int16, uint8 and uint16 are int32 with their value range, since the
+// int32 format alone would advertise values they can't hold; unsigned types get minimum 0. Go's int
+// and uint are 64-bit on every platform swag targets. Floats use the built-in float and double
+// formats.
+func golangPrimitiveSchemaV3(typeName string) *spec.RefOrSpec[spec.Schema] {
+	result := PrimitiveSchemaV3(TransToValidSchemeType(typeName))
+	schema := result.Spec
+
+	bounds := func(format string, lo, hi int) {
+		schema.Format = format
+		schema.Minimum, schema.Maximum = &lo, &hi
+	}
+
+	switch typeName {
+	case "int", "int64":
+		schema.Format = "int64"
+	case "int32", "rune":
+		schema.Format = "int32"
+	case "int8":
+		bounds("int32", math.MinInt8, math.MaxInt8)
+	case "int16":
+		bounds("int32", math.MinInt16, math.MaxInt16)
+	case "uint8", "byte":
+		bounds("int32", 0, math.MaxUint8)
+	case "uint16":
+		bounds("int32", 0, math.MaxUint16)
+	case "uint32":
+		zero := 0
+		schema.Format = "int32"
+		schema.Minimum = &zero
+	case "uint", "uint64", "uintptr":
+		zero := 0
+		schema.Format = "int64"
+		schema.Minimum = &zero
+	case "float32":
+		schema.Format = "float"
+	case "float64":
+		schema.Format = "double"
+	}
 
 	return result
 }
