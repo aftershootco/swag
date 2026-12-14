@@ -993,9 +993,7 @@ func parseObjectSchemaV3(parser *Parser, refType string, astFile *ast.File) (*sp
 	case refType == ANY:
 		return PrimitiveSchemaV3(OBJECT), nil
 	case IsGolangPrimitiveType(refType):
-		refType = TransToValidSchemeType(refType)
-
-		return PrimitiveSchemaV3(refType), nil
+		return golangPrimitiveSchemaV3(refType), nil
 	case IsPrimitiveType(refType):
 		return PrimitiveSchemaV3(refType), nil
 	case strings.HasPrefix(refType, "[]"):

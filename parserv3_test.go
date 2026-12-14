@@ -424,6 +424,7 @@ func TestParseSimpleApiV3(t *testing.T) {
                     "type": "string"
                 },
                 {
+                    "format": "int64",
                     "type": "integer"
                 }
             ]
@@ -450,6 +451,7 @@ func TestParseSimpleApiV3(t *testing.T) {
 		expected = `{
     "properties": {
         "age": {
+            "format": "int64",
             "type": "integer"
         },
         "hunts": {
@@ -706,6 +708,46 @@ func TestParseTypeAlias(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.JSONEq(t, string(expected), string(result))
+}
+
+func TestParseGoTypesV3(t *testing.T) {
+	t.Parallel()
+
+	p := New(GenerateOpenAPI3Doc(true))
+	p.RequiredByDefault = true
+	p.InferNullability = true
+	require.NoError(t, p.ParseAPI("testdata/v3/go_types", mainAPIFile, defaultParseDepth))
+
+	schema := func(name string) string {
+		t.Helper()
+		require.Contains(t, p.openAPI.Components.Spec.Schemas, name)
+		b, err := json.Marshal(p.openAPI.Components.Spec.Schemas[name])
+		require.NoError(t, err)
+		return string(b)
+	}
+
+	assert.JSONEq(t, `{"type": "object",
+		"required": ["cents", "counts", "float32", "float64", "int", "int16", "int32", "int64", "int8",
+			"percent", "uint", "uint16", "uint32", "uint64", "uint8"],
+		"properties": {
+		"int":     {"type": "integer", "format": "int64"},
+		"int8":    {"type": "integer", "format": "int32", "minimum": -128, "maximum": 127},
+		"int16":   {"type": "integer", "format": "int32", "minimum": -32768, "maximum": 32767},
+		"int32":   {"type": "integer", "format": "int32"},
+		"int64":   {"type": "integer", "format": "int64"},
+		"uint":    {"type": "integer", "format": "int64", "minimum": 0},
+		"uint8":   {"type": "integer", "format": "int32", "minimum": 0, "maximum": 255},
+		"uint16":  {"type": "integer", "format": "int32", "minimum": 0, "maximum": 65535},
+		"uint32":  {"type": "integer", "format": "int32", "minimum": 0},
+		"uint64":  {"type": "integer", "format": "int64", "minimum": 0},
+		"float32": {"type": "number", "format": "float"},
+		"float64": {"type": "number", "format": "double"},
+		"percent": {"type": "integer", "format": "int32", "minimum": 0, "maximum": 100,
+			"description": "A tag still sets its own bound and format."},
+		"cents":   {"type": "integer", "format": "int32"},
+		"counts":  {"type": ["array", "null"], "uniqueItems": false,
+			"items": {"type": "integer", "format": "int32", "minimum": -32768, "maximum": 32767}}
+	}}`, schema("main.Numbers"))
 }
 
 func TestParseInterface(t *testing.T) {
