@@ -18,6 +18,8 @@ var _ FieldParser = (*tagBaseFieldParser)(nil)
 const (
 	requiredLabel    = "required"
 	optionalLabel    = "optional"
+	omitEmptyLabel   = "omitempty"
+	omitZeroLabel    = "omitzero"
 	swaggerTypeTag   = "swaggertype"
 	swaggerIgnoreTag = "swaggerignore"
 	nullableTag      = "nullable"

@@ -35,11 +35,15 @@ type Ref struct {
 // Optional covers required and nullable fields under --requiredByDefault and --inferNullability.
 type Optional struct {
 	Plain        string   `json:"plain"`
+	OmitEmpty    string   `json:"omitEmpty,omitempty"`
+	OmitZero     string   `json:"omitZero,omitzero"`
+	ForcedReq    string   `json:"forcedReq,omitempty" validate:"required"`
 	List         []string `json:"list"`
 	NotNullList  []string `json:"notNullList" binding:"required,min=1" nullable:"false"`
 	NullableName string   `json:"nullableName" nullable:"true"`
 	NullablePtr  *Ref     `json:"nullablePtr"`
 	NotNullPtr   *Ref     `json:"notNullPtr" nullable:"false"`
+	OmitZeroPtr  *Ref     `json:"omitZeroPtr,omitzero"`
 	NullableRef  Ref      `json:"nullableRef" nullable:"true"`
 }
 

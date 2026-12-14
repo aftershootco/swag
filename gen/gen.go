@@ -131,6 +131,10 @@ type Config struct {
 	// json omitempty)
 	InferNullability bool
 
+	// OmitEmptyOptional leaves fields whose json tag has omitempty or omitzero
+	// out of the required list when RequiredByDefault is set
+	OmitEmptyOptional bool
+
 	// OverridesFile defines global type overrides.
 	OverridesFile string
 
@@ -231,6 +235,7 @@ func (g *Gen) Build(config *Config) error {
 	p.ParseInternal = config.ParseInternal
 	p.RequiredByDefault = config.RequiredByDefault
 	p.InferNullability = config.InferNullability
+	p.OmitEmptyOptional = config.OmitEmptyOptional
 	p.HostState = config.State
 	p.ParseFuncBody = config.ParseFuncBody
 
