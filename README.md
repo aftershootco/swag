@@ -585,6 +585,7 @@ Field Name | Type | Description
 <a name="parameterCollectionFormat"></a>collectionFormat | `string` |Determines the format of the array if type array is used. Possible values are: <ul><li>`csv` - comma separated values `foo,bar`. <li>`ssv` - space separated values `foo bar`. <li>`tsv` - tab separated values `foo\tbar`. <li>`pipes` - pipe separated values <code>foo&#124;bar</code>. <li>`multi` - corresponds to multiple parameter instances instead of multiple values for a single instance `foo=bar&foo=baz`. This is valid only for parameters [`in`](#parameterIn) "query" or "formData". </ul> Default value is `csv`.
 <a name="parameterExample"></a>example | * | Declares the example for the parameter value
 <a name="parameterExtensions"></a>extensions | `string` | Add extension to parameters.
+<a name="nullable"></a>nullable | `boolean` | (`--v3.1` only) `nullable:"true"` adds `null` to the field's type (`anyOf` with `null` for a `$ref`); `nullable:"false"` keeps it out even when `--inferNullability` would add it. Same tag and meaning as huma and swaggest/jsonschema-go.
 
 ### Future
 
