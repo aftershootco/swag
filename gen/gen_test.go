@@ -47,6 +47,38 @@ func TestGen_Build(t *testing.T) {
 	}
 }
 
+func TestGen_OpenAPI31GoDocMatchesJSON(t *testing.T) {
+	dir := t.TempDir()
+	source := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(source, "main.go"), []byte(`package main
+// @title Example API
+// @version 1.0
+// @description This example documents an API.
+// @servers.url https://api.example.com
+func main() {}
+`), 0600))
+	require.NoError(t, New().Build(&Config{
+		SearchDir:           source,
+		MainAPIFile:         "main.go",
+		OutputDir:           dir,
+		OutputTypes:         []string{"go", "json"},
+		GenerateOpenAPI3Doc: true,
+		PackageName:         "main",
+	}))
+
+	want, err := os.ReadFile(filepath.Join(dir, "swagger.json"))
+	require.NoError(t, err)
+
+	renderer := filepath.Join(dir, "render.go")
+	require.NoError(t, os.WriteFile(renderer, []byte(`package main
+import "fmt"
+func main() { fmt.Print(SwaggerInfo.ReadDoc()) }
+`), 0600))
+	got, err := exec.Command("go", "run", filepath.Join(dir, "docs.go"), renderer).CombinedOutput()
+	require.NoError(t, err, "%s", got)
+	assert.JSONEq(t, string(want), string(got))
+}
+
 func TestGen_SpecificOutputTypes(t *testing.T) {
 	config := &Config{
 		SearchDir:          searchDir,
